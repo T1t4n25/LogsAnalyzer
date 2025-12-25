@@ -1,0 +1,169 @@
+# Cursor Rules for Log File Analyzer Task
+
+## Project Overview
+Build a Python script that parses web server access logs (Apache/Nginx format) and generates comprehensive analytics reports. This tool helps DevOps teams quickly identify traffic patterns, errors, and security issues.
+
+## Core Requirements
+
+### Input Processing
+- Parse standard Combined Log Format (CLF) web server logs
+- Handle large files efficiently using line-by-line processing
+- Support command-line argument for log file path
+- Validate file existence and readability
+
+### Analytics to Generate
+1. **Traffic Metrics**
+   - Total request count
+   - Unique IP address count
+   - Total data transferred (MB)
+
+2. **Resource Analysis**
+   - Top 5 most requested endpoints with hit counts
+   - Request method distribution (GET, POST, etc.)
+
+3. **Status Code Breakdown**
+   - Count by status code category (2xx, 3xx, 4xx, 5xx)
+   - Calculate error rate percentage
+
+4. **Security Alerts**
+   - Flag IPs with >10 failed requests (401, 403, 404)
+   - Alert if overall error rate >5%
+   - Identify potential attack patterns
+
+### Output Requirements
+- **Console**: Clean, formatted summary with tables
+- **JSON File**: Machine-readable `report.json` with complete statistics
+
+## Technical Specifications
+
+### Required Libraries (Standard Library Only)
+```python
+import re
+import json
+import sys
+from collections import Counter, defaultdict
+from datetime import datetime
+```
+
+### Log Parsing Pattern
+Use this regex to extract all fields:
+```python
+LOG_PATTERN = r'(?P<ip>\S+) .*? \[(?P<timestamp>.*?)\] "(?P<method>\S+) (?P<endpoint>\S+) .*?" (?P<status>\d+) (?P<size>\d+)'
+```
+
+### Data Structure Guidelines
+- Use `Counter` for IP addresses, endpoints, and status codes
+- Use `defaultdict(list)` to track requests per IP for anomaly detection
+- Convert byte sizes to MB for readability (divide by 1,048,576)
+
+## Expected JSON Output Structure
+```json
+{
+    "execution_time": "2023-10-10T14:00:00Z",
+    "summary": {
+        "total_requests": 15420,
+        "unique_ips": 124,
+        "total_data_mb": 45.2
+    },
+    "status_code_breakdown": {
+        "200": 14000,
+        "404": 120,
+        "500": 15,
+        "401": 285
+    },
+    "top_endpoints": [
+        {"path": "/api/users", "hits": 4500},
+        {"path": "/login", "hits": 1200}
+    ],
+    "alerts": {
+        "suspicious_ips": ["192.168.1.50"],
+        "high_error_rate_detected": false,
+        "error_rate_percent": 2.7
+    }
+}
+```
+
+## Implementation Workflow
+
+1. **Setup Phase**
+   - Accept log file path via command-line argument
+   - Validate file exists and is readable
+   - Initialize all Counter and tracking structures
+
+2. **Parsing Phase**
+   - Open file with context manager
+   - Process line-by-line to avoid memory issues
+   - Apply regex pattern and extract all fields
+   - Skip malformed lines gracefully (log warning)
+
+3. **Analysis Phase**
+   - Calculate total requests and unique IPs
+   - Aggregate status codes by category
+   - Identify top 5 endpoints by frequency
+   - Compute error rate: `(4xx + 5xx) / total * 100`
+   - Flag suspicious IPs with >10 error responses
+
+4. **Output Phase**
+   - Print formatted console summary with clear sections
+   - Write complete JSON report to `report.json`
+   - Include timestamp of analysis execution
+
+## Code Quality Standards
+
+### Error Handling
+- Wrap file operations in try-except blocks
+- Handle regex match failures gracefully
+- Provide meaningful error messages for invalid inputs
+
+### Performance
+- Use generators where possible for large files
+- Avoid loading entire file into memory
+- Use Counter for O(1) aggregation operations
+
+### Code Style
+- Follow PEP 8 conventions
+- Use descriptive variable names (avoid single letters except in loops)
+- Add docstrings to main function explaining usage
+- Include inline comments for complex logic
+
+## Console Output Format Example
+```
+=== Web Server Log Analysis Report ===
+Generated: 2023-10-10 14:00:00
+
+[SUMMARY]
+Total Requests: 15,420
+Unique IP Addresses: 124
+Total Data Transferred: 45.2 MB
+
+[STATUS CODE BREAKDOWN]
+2xx Success: 14,000 (90.8%)
+3xx Redirect: 0 (0.0%)
+4xx Client Error: 405 (2.6%)
+5xx Server Error: 15 (0.1%)
+
+[TOP 5 ENDPOINTS]
+1. /api/users - 4,500 requests
+2. /login - 1,200 requests
+...
+
+[SECURITY ALERTS]
+⚠ Suspicious IP detected: 192.168.1.50 (15 failed attempts)
+✓ Error rate within normal range (2.7%)
+
+Report saved to: report.json
+```
+
+## Testing Considerations
+- Test with various log sizes (small, medium, large)
+- Verify handling of malformed log lines
+- Confirm accurate percentage calculations
+- Validate JSON output structure
+- Test edge cases: empty files, all errors, no errors
+
+## Bonus Enhancements (Optional)
+- Add timestamp range filtering
+- Support multiple log file inputs
+- Generate visual charts using matplotlib
+- Add configurable thresholds for alerts
+- Support custom log format patterns
