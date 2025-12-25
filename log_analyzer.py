@@ -18,6 +18,7 @@ import re
 import json
 import sys
 import argparse
+import time
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -137,6 +138,8 @@ def parse_log_file(file_path, format_name=None):
     Returns:
         Dictionary containing parsed log data and statistics
     """
+    start_time = time.time()
+    
     ip_counter = Counter()
     endpoint_counter = Counter()
     status_counter = Counter()
@@ -148,6 +151,7 @@ def parse_log_file(file_path, format_name=None):
     total_requests = 0
     total_bytes = 0
     malformed_lines = 0
+    total_lines_processed = 0
     
     try:
         with open(file_path, 'r', encoding='utf-8', errors='ignore') as log_file:
@@ -166,6 +170,8 @@ def parse_log_file(file_path, format_name=None):
             # Process all lines
             for line_num, line in enumerate(lines, 1):
                 line = line.strip()
+                total_lines_processed += 1
+                
                 if not line or line.startswith('#'):
                     continue
                 
@@ -213,6 +219,10 @@ def parse_log_file(file_path, format_name=None):
     if malformed_lines > 5:
         print(f"... and {malformed_lines - 5} more malformed lines")
     
+    end_time = time.time()
+    processing_time = end_time - start_time
+    lines_per_second = total_lines_processed / processing_time if processing_time > 0 else 0
+    
     return {
         'ip_counter': ip_counter,
         'endpoint_counter': endpoint_counter,
@@ -224,7 +234,10 @@ def parse_log_file(file_path, format_name=None):
         'total_requests': total_requests,
         'total_bytes': total_bytes,
         'malformed_lines': malformed_lines,
-        'format': format_name
+        'format': format_name,
+        'processing_time': processing_time,
+        'total_lines_processed': total_lines_processed,
+        'lines_per_second': lines_per_second
     }
 
 
@@ -315,7 +328,10 @@ def analyze_data(parsed_data):
         'suspicious_ips': suspicious_ips,
         'potential_bots': potential_bots,
         'error_count': error_count,
-        'format': parsed_data['format']
+        'format': parsed_data['format'],
+        'processing_time': parsed_data['processing_time'],
+        'total_lines_processed': parsed_data['total_lines_processed'],
+        'lines_per_second': parsed_data['lines_per_second']
     }
 
 
@@ -330,7 +346,10 @@ def generate_console_report(analysis):
     print("      WEB SERVER LOG ANALYSIS REPORT")
     print("=" * 60)
     print(f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"Log Format: {analysis['format'].upper()}\n")
+    print(f"Log Format: {analysis['format'].upper()}")
+    print(f"Processing Time: {analysis['processing_time']:.2f} seconds")
+    print(f"Lines Processed: {analysis['total_lines_processed']:,}")
+    print(f"Processing Speed: {analysis['lines_per_second']:,.0f} lines/second\n")
     
     # Summary Section
     print("[SUMMARY]")
@@ -431,6 +450,11 @@ def generate_json_report(analysis, output_file='report.json'):
     report = {
         "execution_time": datetime.now().isoformat(),
         "log_format": analysis['format'],
+        "performance": {
+            "processing_time_seconds": round(analysis['processing_time'], 2),
+            "total_lines_processed": analysis['total_lines_processed'],
+            "lines_per_second": round(analysis['lines_per_second'], 0)
+        },
         "summary": {
             "total_requests": analysis['total_requests'],
             "unique_ips": analysis['unique_ips'],
